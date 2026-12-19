@@ -55,6 +55,7 @@ section "Help output"
 
 output=$(bash "$INSTALL_SH" --help 2>&1) && rc=$? || rc=$?
 assert_exit_code 0 "$rc" "install.sh --help exits 0"
+assert_contains "$output" "Pinned hiddify-core version: v4.1.0" "help shows pinned core version"
 assert_contains "$output" "install" "help mentions 'install' command"
 assert_contains "$output" "subscription" "help mentions 'subscription' command"
 assert_contains "$output" "direct-on" "help mentions 'direct-on' command"

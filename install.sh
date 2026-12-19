@@ -33,7 +33,7 @@ BINARY_NAME="hiddify-core"
 SERVICE_NAME="hiddify"
 SUBSCRIPTION_URL=""
 GITHUB_REPO="hiddify/hiddify-core"
-GITHUB_API="https://api.github.com/repos/${GITHUB_REPO}/releases/latest"
+CORE_VERSION="v4.1.0"
 LOCK_DIR="/tmp"
 
 # ports (must match inbounds in generated config)
@@ -392,12 +392,6 @@ PY
 }
 
 # ─── binary management ────────────────────────────────────────────────────────
-get_latest_version() {
-  curl -fsSL "$GITHUB_API" 2>/dev/null \
-    | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'])" \
-    || die "Failed to fetch latest version from GitHub API"
-}
-
 download_file() {
   local url="$1"
   local dst="$2"
@@ -1575,9 +1569,8 @@ cmd_install() {
   setup_dirs
 
   section "Downloading hiddify-core"
-  local version
-  version=$(get_latest_version)
-  info "Latest version: $version"
+  local version="$CORE_VERSION"
+  info "Pinned hiddify-core version: $version"
   download_binary "$version"
   echo "$version" > "${INSTALL_DIR}/version.txt"
 
@@ -1703,23 +1696,23 @@ cmd_upgrade() {
   require_root
   [[ -f "${INSTALL_DIR}/version.txt" ]] || die "Not installed. Run install first."
 
-  local current latest
+  local current target
   current=$(cat "${INSTALL_DIR}/version.txt")
 
   proxy_direct_on
-  latest=$(get_latest_version)
+  target="$CORE_VERSION"
 
-  if [[ "$current" == "$latest" ]]; then
-    ok "Already on latest version: $current"
+  if [[ "$current" == "$target" ]]; then
+    ok "Already on pinned version: $current"
     proxy_direct_off
     return 0
   fi
 
-  info "Upgrading: $current → $latest"
+  info "Upgrading: $current → $target"
 
   section "Downloading new binary"
-  download_binary "$latest"
-  echo "$latest" > "${INSTALL_DIR}/version.txt"
+  download_binary "$target"
+  echo "$target" > "${INSTALL_DIR}/version.txt"
   setcap 'cap_net_bind_service=+ep' "${INSTALL_DIR}/${BINARY_NAME}" 2>/dev/null || true
 
   section "Re-patching config (API may have changed)"
@@ -1961,6 +1954,7 @@ ${BOLD}hiddify-core transparent proxy installer${NC}
 Usage: sudo $0 <command> [options]
 
 After install, operational commands are also available via: sudo hcore <command>
+Pinned hiddify-core version: ${CORE_VERSION}
 
 Commands:
   install --subscription-url <URL> [--install-dir <DIR>]
@@ -1977,7 +1971,7 @@ Commands:
   health            Run health checks on proxy components
   auto-update       Manage automatic subscription update
   update            Re-fetch subscription, re-patch config, restart
-  upgrade           Download latest binary from GitHub, restart
+  upgrade           Install pinned hiddify-core version and restart
   uninstall         Remove everything (service, rules, files, user)
   status            Show service status, ports, iptables, external IP
   test              Verify traffic is going through proxy

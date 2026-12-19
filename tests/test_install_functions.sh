@@ -401,6 +401,30 @@ else
   fail "direct-off didn't start both proxy services" "${SYSTEMCTL_CALLS[*]}"
 fi
 
+# ─── pinned core upgrade ────────────────────────────────────────────────────
+section "pinned core upgrade"
+
+INSTALL_DIR="$TMPDIR_TEST/hcore-upgrade"
+mkdir -p "$INSTALL_DIR"
+echo "v4.0.4" > "$INSTALL_DIR/version.txt"
+CORE_VERSION="v4.1.0"
+DOWNLOADED_CORE_VERSION=""
+proxy_direct_on() { :; }
+proxy_direct_off() { :; }
+download_binary() { DOWNLOADED_CORE_VERSION="$1"; }
+systemctl() { return 0; }
+sleep() { :; }
+cmd_test() { :; }
+
+cmd_upgrade >/dev/null
+if [[ "$DOWNLOADED_CORE_VERSION" == "v4.1.0" ]] \
+    && [[ "$(cat "$INSTALL_DIR/version.txt")" == "v4.1.0" ]]; then
+  pass "upgrade downloads and records the pinned version"
+else
+  fail "upgrade didn't use the pinned version" \
+    "downloaded=${DOWNLOADED_CORE_VERSION:-none}, installed=$(cat "$INSTALL_DIR/version.txt")"
+fi
+
 # ─── summary ────────────────────────────────────────────────────────────────
 echo ""
 echo "=== Results ==="

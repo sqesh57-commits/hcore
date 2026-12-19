@@ -27,6 +27,9 @@
 
 ## Unreleased (from previous work)
 
+### Changed
+- Установка и `upgrade` используют закреплённый `hiddify-core` `v4.1.0` вместо автоматической загрузки latest.
+
 ### Added
 - Добавлен `CHECKLIST.md` для пошаговой безопасной доработки и стендового тестирования.
 - Добавлен установленный operational wrapper `/usr/local/sbin/hcore`.
@@ -42,7 +45,6 @@
 - `status` теперь показывает summary по runtime state и ключевые предупреждения.
 - `test` теперь включает дополнительные sanity checks по service state, redirect port и OUTPUT → HIDDIFY.
 - Установочный flow теперь лучше восстанавливается из partial install state, если `hiddify-iptables` активен, а основной сервис не поднят.
-- Ошибки получения latest version из GitHub API теперь более дружелюбны и не протекают сырым Python traceback.
 
 ### Fixed
 - Исправлен сценарий, где обновление подписки ломалось при активном transparent proxy.

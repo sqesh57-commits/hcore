@@ -354,6 +354,53 @@ else
   fail "proxy_env_unset didn't clear vars" "http_proxy=${http_proxy:-set}"
 fi
 
+# ─── direct mode ────────────────────────────────────────────────────────────
+section "direct mode"
+
+PROXY_ENV_FILE="$TMPDIR_TEST/hiddify-proxy.sh"
+SYSTEMCTL_CALLS=()
+IPTABLES_DEL_CALLED=0
+systemctl() { SYSTEMCTL_CALLS+=("$*"); }
+iptables_del() { IPTABLES_DEL_CALLED=1; }
+
+write_env_profile >/dev/null
+export http_proxy="http://test:8080"
+export https_proxy="http://test:8080"
+export all_proxy="socks5://test:1080"
+proxy_direct_on >/dev/null
+
+if [[ ! -e "$PROXY_ENV_FILE" ]]; then
+  pass "direct-on removes proxy profile for future sessions"
+else
+  fail "direct-on left proxy profile enabled" ""
+fi
+
+if [[ -z "${http_proxy:-}" && -z "${https_proxy:-}" && -z "${all_proxy:-}" ]]; then
+  pass "direct-on unsets current proxy environment"
+else
+  fail "direct-on left proxy environment set" ""
+fi
+
+if [[ "$IPTABLES_DEL_CALLED" -eq 1 ]]; then
+  pass "direct-on removes iptables rules"
+else
+  fail "direct-on didn't remove iptables rules" ""
+fi
+
+proxy_direct_off >/dev/null
+if [[ -f "$PROXY_ENV_FILE" ]] && grep -q '127.0.0.1:12334' "$PROXY_ENV_FILE"; then
+  pass "direct-off restores proxy profile"
+else
+  fail "direct-off didn't restore proxy profile" ""
+fi
+
+if [[ " ${SYSTEMCTL_CALLS[*]} " == *" start hiddify-iptables "* ]] \
+    && [[ " ${SYSTEMCTL_CALLS[*]} " == *" start hiddify "* ]]; then
+  pass "direct-off starts proxy services"
+else
+  fail "direct-off didn't start both proxy services" "${SYSTEMCTL_CALLS[*]}"
+fi
+
 # ─── summary ────────────────────────────────────────────────────────────────
 echo ""
 echo "=== Results ==="

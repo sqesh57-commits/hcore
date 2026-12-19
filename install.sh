@@ -40,6 +40,7 @@ LOCK_DIR="/tmp"
 PORT_MIXED=12334
 PORT_REDIR=12336
 PORT_DNS=12337
+PROXY_ENV_FILE="/etc/profile.d/hiddify-proxy.sh"
 
 # ─── helpers ──────────────────────────────────────────────────────────────────
 require_root() {
@@ -667,18 +668,18 @@ add() {
 }
 
 del() {
-  iptables  -t nat -D OUTPUT -p tcp -j HIDDIFY 2>/dev/null || true
+  while iptables  -t nat -D OUTPUT -p tcp -j HIDDIFY 2>/dev/null; do :; done
   while iptables  -t nat -D OUTPUT -p udp --dport 53 -m owner --uid-owner "\$uid" -j RETURN 2>/dev/null; do :; done
   while iptables  -t nat -D OUTPUT -p tcp --dport 53 -m owner --uid-owner "\$uid" -j RETURN 2>/dev/null; do :; done
-  iptables  -t nat -D OUTPUT -p udp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null || true
-  iptables  -t nat -D OUTPUT -p tcp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null || true
+  while iptables  -t nat -D OUTPUT -p udp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null; do :; done
+  while iptables  -t nat -D OUTPUT -p tcp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null; do :; done
   iptables  -t nat -F HIDDIFY 2>/dev/null || true
   iptables  -t nat -X HIDDIFY 2>/dev/null || true
-  ip6tables -t nat -D OUTPUT -p tcp -j HIDDIFY 2>/dev/null || true
+  while ip6tables -t nat -D OUTPUT -p tcp -j HIDDIFY 2>/dev/null; do :; done
   while ip6tables -t nat -D OUTPUT -p udp --dport 53 -m owner --uid-owner "\$uid" -j RETURN 2>/dev/null; do :; done
   while ip6tables -t nat -D OUTPUT -p tcp --dport 53 -m owner --uid-owner "\$uid" -j RETURN 2>/dev/null; do :; done
-  ip6tables -t nat -D OUTPUT -p udp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null || true
-  ip6tables -t nat -D OUTPUT -p tcp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null || true
+  while ip6tables -t nat -D OUTPUT -p udp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null; do :; done
+  while ip6tables -t nat -D OUTPUT -p tcp --dport 53 -j REDIRECT --to-ports "\$PORT_DNS" 2>/dev/null; do :; done
   ip6tables -t nat -F HIDDIFY 2>/dev/null || true
   ip6tables -t nat -X HIDDIFY 2>/dev/null || true
 }
@@ -695,7 +696,7 @@ EOF
 
 # ─── env proxy setup ──────────────────────────────────────────────────────────
 write_env_profile() {
-  local profile_file="/etc/profile.d/hiddify-proxy.sh"
+  local profile_file="$PROXY_ENV_FILE"
   cat > "$profile_file" <<EOF
 # hiddify transparent proxy — HTTP proxy env for apps that respect it
 export http_proxy="http://127.0.0.1:${PORT_MIXED}/"
@@ -717,12 +718,15 @@ proxy_env_unset() {
 proxy_direct_on() {
   section "Entering direct network mode"
   proxy_env_unset
+  rm -f "$PROXY_ENV_FILE"
   systemctl stop "$SERVICE_NAME" 2>/dev/null || true
   systemctl stop "${SERVICE_NAME}-iptables" 2>/dev/null || true
+  iptables_del
 }
 
 proxy_direct_off() {
   section "Restarting transparent proxy"
+  write_env_profile
   systemctl start "${SERVICE_NAME}-iptables" 2>/dev/null || true
   systemctl start "$SERVICE_NAME" 2>/dev/null || true
 }
